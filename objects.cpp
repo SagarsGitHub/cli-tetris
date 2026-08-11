@@ -1,0 +1,389 @@
+#include "objects.h"
+
+
+const Piece::Shape STARTING_PIECE_SHAPE{{
+    {0, 0},
+    {1, 0},
+    {2, 0},
+    {1, 1}
+}};
+
+const Piece::Shape O_PIECE_SHAPE{{
+    {0, 0},
+    {1, 0},
+    {0, 1},
+    {1, 1}
+}};
+
+const Piece::Shape L_PIECE_SHAPE{{
+    {0, 0},
+    {0, 1},
+    {0, 2},
+    {1, 2}
+}};
+
+const Piece::Shape J_PIECE_SHAPE{{
+    {1, 0},
+    {1, 1},
+    {1, 2},
+    {0, 2}
+}};
+const Piece::Shape I_PIECE_SHAPE{{
+    {0, 0},
+    {0, 1},
+    {0, 2},
+    {0, 3}
+}};
+
+const Piece::Shape S_PIECE_SHAPE{{
+    {1, 0},
+    {2, 0},
+    {0, 1},
+    {1, 1}
+}};
+
+const Piece::Shape Z_PIECE_SHAPE{{
+    {0, 0},
+    {1, 0},
+    {1, 1},
+    {2, 1}
+}};
+
+const Piece::Shape T_PIECE_SHAPE{{
+    {0, 0},
+    {1, 0},
+    {2, 0},
+    {1, 1}
+}};
+
+
+const Piece::Shape PIECE_SHAPES[7] = {
+    I_PIECE_SHAPE,
+    O_PIECE_SHAPE,
+    T_PIECE_SHAPE,
+    S_PIECE_SHAPE,
+    Z_PIECE_SHAPE,
+    J_PIECE_SHAPE,
+    L_PIECE_SHAPE
+};
+
+// =========================================================
+// Piece
+// =========================================================
+
+Piece::Piece(
+    int x,
+    int y,
+    const Shape& shape,
+    char symbol,
+    uint32_t fallInterval
+)
+    : Object(x, y, false),
+      shape_(shape),
+      symbol_(symbol),
+      fallInterval_(fallInterval),
+      lastFallTick_(tick)
+{
+}
+
+
+void Piece::reset(
+    int x,
+    int y,
+    const Shape& shape,
+    char symbol,
+    uint32_t fallInterval
+) {
+    x_ = x;
+    y_ = y;
+    shape_ = shape;
+    symbol_ = symbol;
+    fallInterval_ = fallInterval;
+    lastFallTick_ = tick;
+    landed_ = false;
+}
+
+
+// ---------------------------------------------------------
+// Check whether the piece would fit at a new origin.
+// ---------------------------------------------------------
+
+bool Piece::fitsAt(int newX, int newY) const {
+
+    for (const CellOffset& cell : shape_) {
+
+        const int screenX = newX + cell.x;
+        const int screenY = newY + cell.y;
+
+        if (
+            screenX < 0 ||
+            screenX >= xBounds_ ||
+            screenY < 0 ||
+            screenY >= yBounds_
+        ) {
+            return false;
+        }
+    }
+
+    // TODO: Also check the Board here, or move this logic into
+    // State/Board so pieces cannot pass through settled blocks.
+    return true;
+}
+
+
+// ---------------------------------------------------------
+// Attempt to move the entire piece.
+// ---------------------------------------------------------
+
+bool Piece::tryMove(int dx, int dy) {
+
+    if (landed_) {
+        return false;
+    }
+
+    const int newX = x_ + dx;
+    const int newY = y_ + dy;
+
+    if (!fitsAt(newX, newY)) {
+        return false;
+    }
+
+    x_ = newX;
+    y_ = newY;
+
+    return true;
+}
+
+
+// ---------------------------------------------------------
+// Gravity movement
+// ---------------------------------------------------------
+void Piece::fall() {
+
+    // Positive Y means downward on your screen.
+    if (!tryMove(0, 1)) {
+        // State will notice this and lock the piece into the board.
+        landed_ = true;
+    }
+}
+
+void Piece::move() {
+
+    // Positive Y means downward on screen.
+    switch (command.load()) {
+        case COMMAND_DOWN:
+            command.exchange(COMMAND_NONE);
+            while (tryMove(0, 1)) {
+                // Keep moving down until we can't.
+            }
+            landed_ = true;
+            break;
+        case COMMAND_LEFT:
+            command.exchange(COMMAND_NONE);
+            tryMove(-1, 0);
+            break;
+        case COMMAND_RIGHT:
+            command.exchange(COMMAND_NONE);
+            tryMove(1, 0);
+            break;
+        default:
+            break;
+    }
+}
+
+
+// ---------------------------------------------------------
+// Tick update
+// ---------------------------------------------------------
+
+void Piece::updateState() {
+
+    if (landed_) {
+        return;
+    }
+
+    if (command.load() == COMMAND_LEFT || command.load() == COMMAND_RIGHT || command.load() == COMMAND_DOWN) {
+        move();
+    }
+    // Move once for every fallInterval_ ticks.
+    //
+    // Using subtraction instead of:
+    //
+    //     tick % 60 == 0
+    //
+    // makes each piece keep track of its own timing.
+    if (tick - lastFallTick_ >= fallInterval_) {
+
+        lastFallTick_ = tick;
+
+        if (command.load() == COMMAND_NONE) {
+            fall();
+        }
+        else {
+            move();
+        }
+
+    }
+}
+
+
+// ---------------------------------------------------------
+// Draw piece
+// ---------------------------------------------------------
+
+void Piece::display(
+    char (&screenData)[SCREEN_Y][SCREEN_X]
+) {
+
+    for (const CellOffset& cell : shape_) {
+
+        const int screenX = x_ + cell.x;
+        const int screenY = y_ + cell.y;
+
+        // Defensive bounds check.
+        if (
+            screenX >= 0 &&
+            screenX < PLAY_FIELD_X &&
+            screenY >= 0 &&
+            screenY < PLAY_FIELD_Y
+        ) {
+            screenData[screenY][screenX] = symbol_;
+        }
+    }
+}
+
+
+// ---------------------------------------------------------
+// Placeholder
+// ---------------------------------------------------------
+
+void Piece::select() {
+
+    // You could eventually use this for determining which
+    // object currently receives keyboard input.
+}
+
+
+// =========================================================
+// Board
+// =========================================================
+
+Board::Board() {
+    clear();
+}
+
+
+void Board::clear() {
+    for (auto& row : cells_) {
+        row.fill('\0');
+    }
+}
+
+
+bool Board::isInside(int x, int y) const {
+    return (
+        x >= 0 &&
+        x < PLAY_FIELD_X &&
+        y >= 0 &&
+        y < PLAY_FIELD_Y
+    );
+}
+
+
+bool Board::isOccupied(int x, int y) const {
+    if (!isInside(x, y)) {
+        return true;
+    }
+
+    return cells_[y][x] != '\0';
+}
+
+
+void Board::lockPiece(const Piece& piece) {
+    for (const CellOffset& cell : piece.getShape()) {
+        const int boardX = piece.getX() + cell.x;
+        const int boardY = piece.getY() + cell.y;
+
+        if (isInside(boardX, boardY)) {
+            cells_[boardY][boardX] = piece.getSymbol();
+        }
+    }
+
+    // TODO: Clear full rows after locking a piece.
+}
+
+
+void Board::display(
+    char (&screenData)[SCREEN_Y][SCREEN_X]
+) const {
+    for (int y = 0; y < PLAY_FIELD_Y; y++) {
+        for (int x = 0; x < PLAY_FIELD_X; x++) {
+            if (cells_[y][x] != '\0') {
+                screenData[y][x] = cells_[y][x];
+            }
+        }
+    }
+}
+
+
+// =========================================================
+// State
+// =========================================================
+
+State::State()
+    : activePiece_(
+        PLAY_FIELD_X / 2 - 1,
+        0,
+        STARTING_PIECE_SHAPE,
+        '#',
+        60
+    )
+{
+}
+
+
+void State::spawnPiece() {
+    // TODO: Replace this with random selection or a 7-bag system.
+    int randomIndex = rand() % 7;
+    // TODO: Add game-over detection if the spawn location is blocked.
+    activePiece_.reset(
+        PLAY_FIELD_X / 2 - 1,
+        0,
+        PIECE_SHAPES[randomIndex],
+        '#',
+        60
+    );
+}
+
+
+void State::lockActivePiece() {
+    board_.lockPiece(activePiece_);
+
+    // TODO: This is where score updates and level/speed changes can live.
+    spawnPiece();
+}
+
+
+void State::update() {
+    activePiece_.updateState();
+
+    if (activePiece_.hasLanded()) {
+        lockActivePiece();
+    }
+}
+
+
+void State::draw(
+    char (&screenData)[SCREEN_Y][SCREEN_X]
+) {
+    board_.display(screenData);
+    activePiece_.display(screenData);
+}
+
+
+void State::updateAndDraw(
+    char (&screenData)[SCREEN_Y][SCREEN_X]
+) {
+    update();
+    draw(screenData);
+}

@@ -1,0 +1,9 @@
+#pragma once
+#include <iostream>
+#include <chrono>
+#include <thread>
+#include <cstdint>
+#include "globals.h"
+#include "frame.h"
+#include "input.h"
+#include "objects.h"

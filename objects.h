@@ -1,0 +1,183 @@
+#include "globals.h"
+#pragma once
+#include <array>
+#include <cstdint>
+
+
+
+// Position of one block relative to the piece's origin.
+struct CellOffset {
+    int x;
+    int y;
+};
+
+
+class Object {
+protected:
+    int x_;
+    int y_;
+
+    int xBounds_ = PLAY_FIELD_X;
+    int yBounds_ = PLAY_FIELD_Y;
+
+    bool overlap_;
+
+public:
+    Object(int x = 0, int y = 0, bool overlap = true)
+        : x_(x),
+          y_(y),
+          overlap_(overlap)
+    {}
+
+    virtual void display(
+        char (&arr)[SCREEN_Y][SCREEN_X]
+    ) = 0;
+
+    virtual void updateState() = 0;
+    virtual void move() = 0;
+    virtual bool tryMove(int dx, int dy) = 0;
+    virtual void select() = 0;
+
+    virtual ~Object() = default;
+};
+
+
+// ---------------------------------------------------------
+// Generic Tetris piece
+// ---------------------------------------------------------
+
+class Piece : public Object {
+public:
+
+    // Every tetromino consists of four cells.
+    using Shape = std::array<CellOffset, 4>;
+
+    Piece(
+        int x,
+        int y,
+        const Shape& shape,
+        char symbol = '#',
+        uint32_t fallInterval = 60
+    );
+
+    void display(
+        char (&arr)[SCREEN_Y][SCREEN_X]
+    ) override;
+
+    void updateState() override;
+
+    void fall();
+    // Default move() means gravity:
+    // move down one cell.
+    void move() override;
+
+    // Placeholder for your future piece-selection logic.
+    void select() override;
+
+    // Useful later for keyboard input.
+    bool tryMove(int dx, int dy) override;
+
+    bool hasLanded() const {
+        return landed_;
+    }
+
+    void reset(
+        int x,
+        int y,
+        const Shape& shape,
+        char symbol = '#',
+        uint32_t fallInterval = 60
+    );
+
+    int getX() const {
+        return x_;
+    }
+
+    int getY() const {
+        return y_;
+    }
+
+    const Shape& getShape() const {
+        return shape_;
+    }
+
+    char getSymbol() const {
+        return symbol_;
+    }
+
+protected:
+
+    Shape shape_;
+
+    char symbol_;
+
+    uint32_t fallInterval_;
+    uint32_t lastFallTick_;
+
+    bool landed_ = false;
+
+    // For now this checks screen boundaries.
+    // Later this is where board collision can be added.
+    bool fitsAt(int newX, int newY) const;
+};
+
+
+// Basic T piece shape used while the rest of the piece system
+// is still being built.
+extern const Piece::Shape STARTING_PIECE_SHAPE;
+extern const Piece::Shape I_PIECE_SHAPE;
+extern const Piece::Shape O_PIECE_SHAPE;
+extern const Piece::Shape L_PIECE_SHAPE;
+extern const Piece::Shape J_PIECE_SHAPE;
+extern const Piece::Shape S_PIECE_SHAPE;
+extern const Piece::Shape Z_PIECE_SHAPE;
+extern const Piece::Shape T_PIECE_SHAPE;
+
+extern const Piece::Shape PIECE_SHAPES[7];
+
+// ---------------------------------------------------------
+// Settled playfield cells
+// ---------------------------------------------------------
+
+class Board {
+public:
+    Board();
+
+    void clear();
+
+    bool isInside(int x, int y) const;
+    bool isOccupied(int x, int y) const;
+
+    void lockPiece(const Piece& piece);
+
+    void display(
+        char (&screenData)[SCREEN_Y][SCREEN_X]
+    ) const;
+
+private:
+    std::array<std::array<char, PLAY_FIELD_X>, PLAY_FIELD_Y> cells_{};
+};
+
+
+class State {
+public:
+    State();
+
+    // Update all objects and draw them into the supplied
+    // display buffer.
+    void updateAndDraw(
+        char (&screenData)[SCREEN_Y][SCREEN_X]
+    );
+
+private:
+    Board board_;
+    Piece activePiece_;
+
+    void update();
+    void draw(
+        char (&screenData)[SCREEN_Y][SCREEN_X]
+    );
+
+    void spawnPiece();
+    void lockActivePiece();
+};
