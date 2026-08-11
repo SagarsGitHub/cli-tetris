@@ -3,9 +3,9 @@
 
 const Piece::Shape STARTING_PIECE_SHAPE{{
     {0, 0},
+    {-1, 0},
     {1, 0},
-    {2, 0},
-    {1, 1}
+    {0, 1}
 }};
 
 const Piece::Shape O_PIECE_SHAPE{{
@@ -16,44 +16,44 @@ const Piece::Shape O_PIECE_SHAPE{{
 }};
 
 const Piece::Shape L_PIECE_SHAPE{{
-    {0, 0},
-    {0, 1},
-    {0, 2},
-    {1, 2}
+    {-1, -1},
+    {-1, 0},
+    {-1, 1},
+    {0, 1}
 }};
 
 const Piece::Shape J_PIECE_SHAPE{{
+    {1, -1},
     {1, 0},
     {1, 1},
-    {1, 2},
-    {0, 2}
+    {0, 1}
 }};
 const Piece::Shape I_PIECE_SHAPE{{
+    {0, -1},
     {0, 0},
     {0, 1},
-    {0, 2},
-    {0, 3}
+    {0, 2}
 }};
 
 const Piece::Shape S_PIECE_SHAPE{{
     {1, 0},
-    {2, 0},
+    {0, 0},
+    {0, 1},
+    {-1, 1}
+}};
+
+const Piece::Shape Z_PIECE_SHAPE{{
+    {-1, 0},
+    {0, 0},
     {0, 1},
     {1, 1}
 }};
 
-const Piece::Shape Z_PIECE_SHAPE{{
-    {0, 0},
-    {1, 0},
-    {1, 1},
-    {2, 1}
-}};
-
 const Piece::Shape T_PIECE_SHAPE{{
     {0, 0},
+    {-1, 0},
     {1, 0},
-    {2, 0},
-    {1, 1}
+    {0, 1}
 }};
 
 
@@ -84,11 +84,13 @@ const char PIECE_COLOR[7] = {
 Piece::Piece(
     int x,
     int y,
+    int index,
     const Shape& shape,
     char symbol,
     uint32_t fallInterval
 )
     : Object(x, y, false),
+    index_(index),
       shape_(shape),
       symbol_(symbol),
       fallInterval_(fallInterval),
@@ -100,12 +102,14 @@ Piece::Piece(
 void Piece::reset(
     int x,
     int y,
+    int index,
     const Shape& shape,
     char symbol,
     uint32_t fallInterval
 ) {
     x_ = x;
     y_ = y;
+    index_ = index;
     rotation_ = 0;
     shape_ = shape;
     symbol_ = symbol;
@@ -197,7 +201,7 @@ bool Piece::tryMove(int dx, int dy) {
 // ---------------------------------------------------------
 void Piece::fall() {
 
-    // Positive Y means downward on your screen.
+    // Positive Y means downward on screen.
     if (!tryMove(0, 1)) {
         // State will notice this and lock the piece into the board.
         landed_ = true;
@@ -226,11 +230,11 @@ void Piece::move() {
             break;
         case COMMAND_ROTATE_LEFT:
             command.exchange(COMMAND_NONE);
-            setRotation(getRotation() - 1);
+            if (index_ != 1) setRotation(getRotation() - 1);
             break;
         case COMMAND_ROTATE_RIGHT:
             command.exchange(COMMAND_NONE);
-            setRotation(getRotation() + 1);
+            if (index_ != 1) setRotation(getRotation() + 1);
             break;
         default:
             break;
@@ -382,6 +386,7 @@ State::State()
     : activePiece_(
         PLAY_FIELD_X / 2 - 1,
         0,
+        2,
         STARTING_PIECE_SHAPE,
         'T',
         60
@@ -396,9 +401,10 @@ void State::spawnPiece() {
     activePiece_.reset(
         PLAY_FIELD_X / 2 - 1,
         0,
+        randomIndex,
         PIECE_SHAPES[randomIndex],
         PIECE_COLOR[randomIndex],
-        60
+        FALL_INTERVAL.load()
     );
 }
 

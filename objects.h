@@ -51,13 +51,15 @@ public:
 
     // Every tetromino consists of four cells.
     using Shape = std::array<CellOffset, 4>;
-
+    // TO DO: make index_ protected, have getter, make enumeration for pieces
+    int index_;
     Piece(
         int x,
         int y,
+        int index,
         const Shape& shape,
         char symbol = '#',
-        uint32_t fallInterval = 60
+        uint32_t fallInterval = FALL_INTERVAL.load()
     );
 
     void display(
@@ -73,7 +75,7 @@ public:
     // move down one cell.
     void move() override;
 
-    // Placeholder for your future piece-selection logic.
+    // Placeholder for future piece-selection logic.
     void select() override;
 
     // Useful later for keyboard input.
@@ -86,9 +88,10 @@ public:
     void reset(
         int x,
         int y,
+        int index,
         const Shape& shape,
         char symbol = '#',
-        uint32_t fallInterval = 60
+        uint32_t fallInterval = FALL_INTERVAL.load()
     );
 
     int getX() const {
