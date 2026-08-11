@@ -3,7 +3,7 @@
 void PlayFieldFrame::display(char (&screenData)[SCREEN_Y][SCREEN_X]){
     for (int y = 0; y < PLAY_FIELD_Y; y++) {
         for (int x = 0; x < PLAY_FIELD_X; x++) {
-            screenData[y][x] = '_';
+            screenData[y][x] = '.';
         }
     }
 }

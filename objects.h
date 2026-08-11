@@ -16,7 +16,7 @@ class Object {
 protected:
     int x_;
     int y_;
-
+    int rotation_ = 0;
     int xBounds_ = PLAY_FIELD_X;
     int yBounds_ = PLAY_FIELD_Y;
 
@@ -66,6 +66,8 @@ public:
 
     void updateState() override;
 
+    CellOffset rotatePoint(const CellOffset& point) const;
+
     void fall();
     // Default move() means gravity:
     // move down one cell.
@@ -95,6 +97,17 @@ public:
 
     int getY() const {
         return y_;
+    }
+
+    int getRotation() const {
+        return rotation_;
+    }
+
+    void setRotation(int in){
+        if (in < 0) in = 3;
+        if (in > 3) in = 0;
+        rotation_ = in;
+
     }
 
     const Shape& getShape() const {
@@ -135,6 +148,7 @@ extern const Piece::Shape T_PIECE_SHAPE;
 
 extern const Piece::Shape PIECE_SHAPES[7];
 
+extern const char PIECE_COLOR[7];
 // ---------------------------------------------------------
 // Settled playfield cells
 // ---------------------------------------------------------

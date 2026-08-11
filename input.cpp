@@ -20,7 +20,7 @@ void recordInput(){
         c = getch();
         //std::cout << "You pressed: " << c << std::endl;
         parse(c);
-        if (c == 'q') break; // Exit on 'q'
+        //if (c == 'q') break; // Exit on 'q'
     }
 }
 
@@ -31,6 +31,8 @@ void parse(char in){
         case 'a': command = COMMAND_LEFT; break;
         case 's': command = COMMAND_DOWN; break;
         case 'd': command = COMMAND_RIGHT; break;
+        case 'q': command = COMMAND_ROTATE_LEFT; break;
+        case 'e': command = COMMAND_ROTATE_RIGHT; break;
         case '\n': command = COMMAND_ENTER; break;
         default: break;
     }

@@ -67,6 +67,16 @@ const Piece::Shape PIECE_SHAPES[7] = {
     L_PIECE_SHAPE
 };
 
+const char PIECE_COLOR[7] = {
+    'I',
+    'O',
+    'T',
+    'S',
+    'Z',
+    'J',
+    'L'
+};
+
 // =========================================================
 // Piece
 // =========================================================
@@ -96,6 +106,7 @@ void Piece::reset(
 ) {
     x_ = x;
     y_ = y;
+    rotation_ = 0;
     shape_ = shape;
     symbol_ = symbol;
     fallInterval_ = fallInterval;
@@ -103,17 +114,43 @@ void Piece::reset(
     landed_ = false;
 }
 
+CellOffset Piece::rotatePoint(const CellOffset& point) const{
+    CellOffset rotatedPoint;
+    switch (rotation_){
+        case (0):
+            rotatedPoint.x = point.x;
+            rotatedPoint.y = point.y;
+            return rotatedPoint;
+        break;
+        case (1):
+            rotatedPoint.x = point.y;
+            rotatedPoint.y = -point.x;
+            return rotatedPoint;
+        break;
+        case (2):
+            rotatedPoint.x = -point.x;
+            rotatedPoint.y = -point.y;
+            return rotatedPoint;
+        break;
+        case (3):
+            rotatedPoint.x = -point.y;
+            rotatedPoint.y = point.x;
+            return rotatedPoint;
+        break;
+    }
+    return point;
+}
 
 // ---------------------------------------------------------
 // Check whether the piece would fit at a new origin.
 // ---------------------------------------------------------
 
 bool Piece::fitsAt(int newX, int newY) const {
-
+    CellOffset rotated;
     for (const CellOffset& cell : shape_) {
-
-        const int screenX = newX + cell.x;
-        const int screenY = newY + cell.y;
+        rotated = rotatePoint(cell);
+        const int screenX = newX + rotated.x;
+        const int screenY = newY + rotated.y;
 
         if (
             screenX < 0 ||
@@ -170,6 +207,7 @@ void Piece::fall() {
 void Piece::move() {
 
     // Positive Y means downward on screen.
+    // TO DO: add checking logic for rotations before rotating piece. Plus add wall kicks potentially recursive try rotate w/ try move calls
     switch (command.load()) {
         case COMMAND_DOWN:
             command.exchange(COMMAND_NONE);
@@ -185,6 +223,14 @@ void Piece::move() {
         case COMMAND_RIGHT:
             command.exchange(COMMAND_NONE);
             tryMove(1, 0);
+            break;
+        case COMMAND_ROTATE_LEFT:
+            command.exchange(COMMAND_NONE);
+            setRotation(getRotation() - 1);
+            break;
+        case COMMAND_ROTATE_RIGHT:
+            command.exchange(COMMAND_NONE);
+            setRotation(getRotation() + 1);
             break;
         default:
             break;
@@ -202,7 +248,7 @@ void Piece::updateState() {
         return;
     }
 
-    if (command.load() == COMMAND_LEFT || command.load() == COMMAND_RIGHT || command.load() == COMMAND_DOWN) {
+    if (command.load() == COMMAND_LEFT || command.load() == COMMAND_RIGHT || command.load() == COMMAND_DOWN || command.load() == COMMAND_ROTATE_LEFT || command.load() == COMMAND_ROTATE_RIGHT) {
         move();
     }
     // Move once for every fallInterval_ ticks.
@@ -234,11 +280,11 @@ void Piece::updateState() {
 void Piece::display(
     char (&screenData)[SCREEN_Y][SCREEN_X]
 ) {
-
+    CellOffset rotated;
     for (const CellOffset& cell : shape_) {
-
-        const int screenX = x_ + cell.x;
-        const int screenY = y_ + cell.y;
+        rotated = rotatePoint(cell);
+        const int screenX = getX() + rotated.x;
+        const int screenY = getY() + rotated.y;
 
         // Defensive bounds check.
         if (
@@ -300,9 +346,11 @@ bool Board::isOccupied(int x, int y) const {
 
 
 void Board::lockPiece(const Piece& piece) {
+    CellOffset rotated;
     for (const CellOffset& cell : piece.getShape()) {
-        const int boardX = piece.getX() + cell.x;
-        const int boardY = piece.getY() + cell.y;
+        rotated = piece.rotatePoint(cell);
+        const int boardX = piece.getX() + rotated.x;
+        const int boardY = piece.getY() + rotated.y;
 
         if (isInside(boardX, boardY)) {
             cells_[boardY][boardX] = piece.getSymbol();
@@ -335,7 +383,7 @@ State::State()
         PLAY_FIELD_X / 2 - 1,
         0,
         STARTING_PIECE_SHAPE,
-        '#',
+        'T',
         60
     )
 {
@@ -343,14 +391,13 @@ State::State()
 
 
 void State::spawnPiece() {
-    // TODO: Replace this with random selection or a 7-bag system.
     int randomIndex = rand() % 7;
     // TODO: Add game-over detection if the spawn location is blocked.
     activePiece_.reset(
         PLAY_FIELD_X / 2 - 1,
         0,
         PIECE_SHAPES[randomIndex],
-        '#',
+        PIECE_COLOR[randomIndex],
         60
     );
 }
