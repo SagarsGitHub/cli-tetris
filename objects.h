@@ -3,7 +3,7 @@
 #include <array>
 #include <cstdint>
 
-
+class Board;
 
 // Position of one block relative to the piece's origin.
 struct CellOffset {
@@ -33,9 +33,9 @@ public:
         char (&arr)[SCREEN_Y][SCREEN_X]
     ) = 0;
 
-    virtual void updateState() = 0;
-    virtual void move() = 0;
-    virtual bool tryMove(int dx, int dy) = 0;
+    virtual void updateState(const Board& board) = 0;
+    virtual void move(const Board& board) = 0;
+    virtual bool tryMove(int dx, int dy, const Board& board) = 0;
     virtual void select() = 0;
 
     virtual ~Object() = default;
@@ -66,20 +66,20 @@ public:
         char (&arr)[SCREEN_Y][SCREEN_X]
     ) override;
 
-    void updateState() override;
+    void updateState(const Board& board) override;
 
     CellOffset rotatePoint(const CellOffset& point) const;
 
-    void fall();
+    void fall(const Board& board);
     // Default move() means gravity:
     // move down one cell.
-    void move() override;
+    void move(const Board& board) override;
 
     // Placeholder for future piece-selection logic.
     void select() override;
 
     // Useful later for keyboard input.
-    bool tryMove(int dx, int dy) override;
+    bool tryMove(int dx, int dy, const Board& board) override;
 
     bool hasLanded() const {
         return landed_;
@@ -121,6 +121,10 @@ public:
         return symbol_;
     }
 
+    // For now this checks screen boundaries.
+    // Later this is where board collision can be added.
+    bool fitsAt(int newX, int newY, const Board& board) const;
+
 protected:
 
     Shape shape_;
@@ -132,9 +136,7 @@ protected:
 
     bool landed_ = false;
 
-    // For now this checks screen boundaries.
-    // Later this is where board collision can be added.
-    bool fitsAt(int newX, int newY) const;
+
 };
 
 

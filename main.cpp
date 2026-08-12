@@ -18,7 +18,7 @@ int main() {
     std::thread input(recordInput);
 
 
-    while (true) {
+    while (!gameEnd.load()) {
 
         tick++;
         
@@ -32,4 +32,7 @@ int main() {
             std::chrono::milliseconds(16)
         );
     }
+
+    std::cout << "\033[2J\033[H\033[?25l" << "\n\n\n\n\n\nGame Ended!" << std::endl;
+    input.join();
 }

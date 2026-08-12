@@ -149,7 +149,7 @@ CellOffset Piece::rotatePoint(const CellOffset& point) const{
 // Check whether the piece would fit at a new origin.
 // ---------------------------------------------------------
 
-bool Piece::fitsAt(int newX, int newY) const {
+bool Piece::fitsAt(int newX, int newY, const Board& board) const {
     CellOffset rotated;
     for (const CellOffset& cell : shape_) {
         rotated = rotatePoint(cell);
@@ -160,7 +160,8 @@ bool Piece::fitsAt(int newX, int newY) const {
             screenX < 0 ||
             screenX >= xBounds_ ||
             screenY < 0 ||
-            screenY >= yBounds_
+            screenY >= yBounds_||
+            board.isOccupied(screenX,screenY)
         ) {
             return false;
         }
@@ -175,8 +176,10 @@ bool Piece::fitsAt(int newX, int newY) const {
 // ---------------------------------------------------------
 // Attempt to move the entire piece.
 // ---------------------------------------------------------
-
-bool Piece::tryMove(int dx, int dy) {
+// check if landed
+// check new coordinates screen collision
+// TO DO: add collision with current pieces
+bool Piece::tryMove(int dx, int dy, const Board& board) {
 
     if (landed_) {
         return false;
@@ -185,7 +188,7 @@ bool Piece::tryMove(int dx, int dy) {
     const int newX = x_ + dx;
     const int newY = y_ + dy;
 
-    if (!fitsAt(newX, newY)) {
+    if (!fitsAt(newX, newY, board)) {
         return false;
     }
 
@@ -199,34 +202,35 @@ bool Piece::tryMove(int dx, int dy) {
 // ---------------------------------------------------------
 // Gravity movement
 // ---------------------------------------------------------
-void Piece::fall() {
+//  if a piece cannot fit below in any way, lock
+void Piece::fall(const Board& board) {
 
     // Positive Y means downward on screen.
-    if (!tryMove(0, 1)) {
+    if (!tryMove(0, 1, board)) {
         // State will notice this and lock the piece into the board.
         landed_ = true;
     }
 }
 
-void Piece::move() {
+void Piece::move(const Board& board) {
 
     // Positive Y means downward on screen.
     // TO DO: add checking logic for rotations before rotating piece. Plus add wall kicks potentially recursive try rotate w/ try move calls
     switch (command.load()) {
         case COMMAND_DOWN:
             command.exchange(COMMAND_NONE);
-            while (tryMove(0, 1)) {
+            while (tryMove(0, 1, board)) {
                 // Keep moving down until we can't.
             }
             landed_ = true;
             break;
         case COMMAND_LEFT:
             command.exchange(COMMAND_NONE);
-            tryMove(-1, 0);
+            tryMove(-1, 0, board);
             break;
         case COMMAND_RIGHT:
             command.exchange(COMMAND_NONE);
-            tryMove(1, 0);
+            tryMove(1, 0, board);
             break;
         case COMMAND_ROTATE_LEFT:
             command.exchange(COMMAND_NONE);
@@ -246,14 +250,14 @@ void Piece::move() {
 // Tick update
 // ---------------------------------------------------------
 
-void Piece::updateState() {
+void Piece::updateState(const Board& board) {
 
     if (landed_) {
         return;
     }
 
     if (command.load() == COMMAND_LEFT || command.load() == COMMAND_RIGHT || command.load() == COMMAND_DOWN || command.load() == COMMAND_ROTATE_LEFT || command.load() == COMMAND_ROTATE_RIGHT) {
-        move();
+        move(board);
     }
     // Move once for every fallInterval_ ticks.
     //
@@ -267,10 +271,7 @@ void Piece::updateState() {
         lastFallTick_ = tick;
 
         if (command.load() == COMMAND_NONE) {
-            fall();
-        }
-        else {
-            move();
+            fall(board);
         }
 
     }
@@ -406,6 +407,9 @@ void State::spawnPiece() {
         PIECE_COLOR[randomIndex],
         FALL_INTERVAL.load()
     );
+    if (board_.isOccupied(activePiece_.getX(),activePiece_.getY())) {
+        gameEnd.exchange(true);
+    }
 }
 
 
@@ -418,7 +422,7 @@ void State::lockActivePiece() {
 
 
 void State::update() {
-    activePiece_.updateState();
+    activePiece_.updateState(board_);
 
     if (activePiece_.hasLanded()) {
         lockActivePiece();

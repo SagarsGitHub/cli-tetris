@@ -16,7 +16,7 @@ char getch() {
 void recordInput(){
     char c;
 
-    while (1){
+    while (!gameEnd.load()){
         c = getch();
         //std::cout << "You pressed: " << c << std::endl;
         parse(c);

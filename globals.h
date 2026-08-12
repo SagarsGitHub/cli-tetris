@@ -14,6 +14,7 @@ extern uint32_t tick;
 
 extern std::atomic<uint32_t> FALL_INTERVAL;
 extern std::atomic<int> command;
+extern std::atomic<bool> gameEnd;
 
 enum Command {
     COMMAND_NONE,
