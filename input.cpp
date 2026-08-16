@@ -33,6 +33,8 @@ void parse(char in){
         case 'd': command = COMMAND_RIGHT; break;
         case 'q': command = COMMAND_ROTATE_LEFT; break;
         case 'e': command = COMMAND_ROTATE_RIGHT; break;
+        case ' ': command = COMMAND_SPACE; break;
+        case 'r': command = COMMAND_STORE; break;
         case '\n': command = COMMAND_ENTER; break;
         default: break;
     }

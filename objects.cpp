@@ -1,55 +1,55 @@
 #include "objects.h"
 
 
-const Piece::Shape STARTING_PIECE_SHAPE{{
+Piece::Shape STARTING_PIECE_SHAPE{{
     {0, 0},
     {-1, 0},
     {1, 0},
     {0, 1}
 }};
 
-const Piece::Shape O_PIECE_SHAPE{{
+Piece::Shape O_PIECE_SHAPE{{
     {0, 0},
     {1, 0},
     {0, 1},
     {1, 1}
 }};
 
-const Piece::Shape L_PIECE_SHAPE{{
+Piece::Shape L_PIECE_SHAPE{{
     {-1, -1},
     {-1, 0},
     {-1, 1},
     {0, 1}
 }};
 
-const Piece::Shape J_PIECE_SHAPE{{
+Piece::Shape J_PIECE_SHAPE{{
     {1, -1},
     {1, 0},
     {1, 1},
     {0, 1}
 }};
-const Piece::Shape I_PIECE_SHAPE{{
+Piece::Shape I_PIECE_SHAPE{{
     {0, -1},
     {0, 0},
     {0, 1},
     {0, 2}
 }};
 
-const Piece::Shape S_PIECE_SHAPE{{
+Piece::Shape S_PIECE_SHAPE{{
     {1, 0},
     {0, 0},
     {0, 1},
     {-1, 1}
 }};
 
-const Piece::Shape Z_PIECE_SHAPE{{
+Piece::Shape Z_PIECE_SHAPE{{
     {-1, 0},
     {0, 0},
     {0, 1},
     {1, 1}
 }};
 
-const Piece::Shape T_PIECE_SHAPE{{
+Piece::Shape T_PIECE_SHAPE{{
     {0, 0},
     {-1, 0},
     {1, 0},
@@ -67,7 +67,7 @@ const Piece::Shape PIECE_SHAPES[7] = {
     L_PIECE_SHAPE
 };
 
-const char PIECE_COLOR[7] = {
+char PIECE_COLOR[7] = {
     'I',
     'O',
     'T',
@@ -145,6 +145,22 @@ CellOffset Piece::rotatePoint(const CellOffset& point) const{
     return point;
 }
 
+bool Piece::pieceUnderneath(const Board& board) const {
+    // check if any cell in the piece has a cell directly below it that is occupied
+    CellOffset rotated;
+    for (const CellOffset& cell : shape_) {
+        rotated = rotatePoint(cell);
+        const int screenX = getX() + rotated.x;
+        const int screenY = getY() + rotated.y + 1; // check cell below
+
+        if (board.isOccupied(screenX, screenY)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+
 // ---------------------------------------------------------
 // Check whether the piece would fit at a new origin.
 // ---------------------------------------------------------
@@ -166,19 +182,67 @@ bool Piece::fitsAt(int newX, int newY, const Board& board) const {
             return false;
         }
     }
-
-    // TODO: Also check the Board here, or move this logic into
-    // State/Board so pieces cannot pass through settled blocks.
     return true;
 }
 
+bool Piece::fitsAtRebound(int dr, const Board& board){
+    // for each cell in piece, check if it fits at the new position after rotation
+    // if that rotated cell is out of bounds, compare with rotated origin to try a fits at with a rebound in oposite direction of the out of bounds cell
+    CellOffset rotated;
+    setRotation(rotation_ + dr);
+    for (const CellOffset& cell : shape_) {
+        rotated = rotatePoint(cell);
+        const int screenX = x_ + rotated.x;
+        const int screenY = y_ + rotated.y;
+        if (
+            screenX < 0 ||
+            screenX >= xBounds_ ||
+            screenY < 0 ||
+            screenY >= yBounds_||
+            board.isOccupied(screenX,screenY)
+        ) {
+            // if out of bounds, try to move piece in the opposite direction of the out of bounds point
+            int reboundX = x_;
+            int reboundY = y_;
+            if (screenX < 0) reboundX += 1;
+            if (screenX >= xBounds_) reboundX -= 1;
+            if (screenY < 0) reboundY += 1;
+            if (screenY >= yBounds_) reboundY -= 1;
+            if (board.isOccupied(screenX,screenY)) reboundY -= 1; // if occupied, try to move up
+            if (!fitsAt(reboundX, reboundY, board)) {
+                setRotation(rotation_ - dr);
+                return false;
+            } else {
+                // once the first valid rebound is found, set the piece to that position and return true
+                x_ = reboundX;
+                y_ = reboundY;
+                return true;
+            }
+        }
+    }
+    return true;
+}
+
+bool Piece::tryRotate(int dr, const Board& board) {
+    // if landed return false
+    // index == 1 refers to O piece, change to enumeration for pieces later, if O piece return false
+    if (landed_ || index_ == 1) {
+        return false;
+    }
+
+    if (!fitsAtRebound(dr, board)) {
+        return false;
+    }
+
+    // use fitsAt with an indication of what points are out of bounds
+    // if out of bounds, try to move piece in the opposite direction of the out of bounds point
+    // if still out of bounds, return false
+    return true;
+}
 
 // ---------------------------------------------------------
 // Attempt to move the entire piece.
 // ---------------------------------------------------------
-// check if landed
-// check new coordinates screen collision
-// TO DO: add collision with current pieces
 bool Piece::tryMove(int dx, int dy, const Board& board) {
 
     if (landed_) {
@@ -204,41 +268,44 @@ bool Piece::tryMove(int dx, int dy, const Board& board) {
 // ---------------------------------------------------------
 //  if a piece cannot fit below in any way, lock
 void Piece::fall(const Board& board) {
-
-    // Positive Y means downward on screen.
-    if (!tryMove(0, 1, board)) {
-        // State will notice this and lock the piece into the board.
-        landed_ = true;
+    while (tryMove(0, 1, board)) {
+        // Keep moving down until it can't move anymore.
     }
+    landed_ = true;  
 }
 
-void Piece::move(const Board& board) {
+void Piece::move(State& state) {
 
-    // Positive Y means downward on screen.
-    // TO DO: add checking logic for rotations before rotating piece. Plus add wall kicks potentially recursive try rotate w/ try move calls
     switch (command.load()) {
         case COMMAND_DOWN:
             command.exchange(COMMAND_NONE);
-            while (tryMove(0, 1, board)) {
-                // Keep moving down until we can't.
-            }
-            landed_ = true;
+            tryMove(0, 1, state.getBoard());
             break;
         case COMMAND_LEFT:
             command.exchange(COMMAND_NONE);
-            tryMove(-1, 0, board);
+            tryMove(-1, 0, state.getBoard());
             break;
         case COMMAND_RIGHT:
             command.exchange(COMMAND_NONE);
-            tryMove(1, 0, board);
+            tryMove(1, 0, state.getBoard());
             break;
         case COMMAND_ROTATE_LEFT:
             command.exchange(COMMAND_NONE);
-            if (index_ != 1) setRotation(getRotation() - 1);
+            tryRotate(-1, state.getBoard());
+            if (pieceUnderneath(state.getBoard())) lastFallTick_ = tick; // reset fall timer if piece is above another piece after rotation
             break;
         case COMMAND_ROTATE_RIGHT:
             command.exchange(COMMAND_NONE);
-            if (index_ != 1) setRotation(getRotation() + 1);
+            tryRotate(1, state.getBoard());
+            if (pieceUnderneath(state.getBoard())) lastFallTick_ = tick; // reset fall timer if piece is above another piece after rotation
+            break;
+        case COMMAND_SPACE:
+            command.exchange(COMMAND_NONE);
+            fall(state.getBoard());
+            break;
+        case COMMAND_STORE:
+            command.exchange(COMMAND_NONE);
+            state.getStoredPiece().updateState(state);
             break;
         default:
             break;
@@ -250,14 +317,14 @@ void Piece::move(const Board& board) {
 // Tick update
 // ---------------------------------------------------------
 
-void Piece::updateState(const Board& board) {
+void Piece::updateState(State& state) {
 
     if (landed_) {
         return;
     }
 
-    if (command.load() == COMMAND_LEFT || command.load() == COMMAND_RIGHT || command.load() == COMMAND_DOWN || command.load() == COMMAND_ROTATE_LEFT || command.load() == COMMAND_ROTATE_RIGHT) {
-        move(board);
+    if (command.load() == COMMAND_LEFT || command.load() == COMMAND_RIGHT || command.load() == COMMAND_DOWN || command.load() == COMMAND_ROTATE_LEFT || command.load() == COMMAND_ROTATE_RIGHT || command.load() == COMMAND_SPACE || command.load() == COMMAND_STORE) {
+        move(state);
     }
     // Move once for every fallInterval_ ticks.
     //
@@ -271,7 +338,9 @@ void Piece::updateState(const Board& board) {
         lastFallTick_ = tick;
 
         if (command.load() == COMMAND_NONE) {
-            fall(board);
+            if (!tryMove(0, 1, state.getBoard())) {
+                landed_ = true;
+            }
         }
 
     }
@@ -279,24 +348,112 @@ void Piece::updateState(const Board& board) {
 
 
 // ---------------------------------------------------------
+// Ghost Piece
+// ---------------------------------------------------------
+
+GhostPiece::GhostPiece(Piece& activePiece)
+    : Object(activePiece.getX(), activePiece.getY(), false),
+      activePiece_(activePiece),
+      ghost(activePiece)
+{
+}
+
+void GhostPiece::updateState(State& state) {
+    ghost = state.getPiece();
+    ghost.setSymbol('#');
+    ghost.fall(state.getBoard());
+}
+
+
+void GhostPiece::display(
+    char (&screenData)[SCREEN_Y][SCREEN_X],
+    bool safe
+) {
+    ghost.display(screenData);
+}
+
+void GhostPiece::select() {
+}
+
+
+// ---------------------------------------------------------
+// Stored Piece
+// ---------------------------------------------------------
+
+StoredPiece::StoredPiece(Piece& activePiece)
+    : Object(STORED_PIECE_X,STORED_PIECE_Y, false),
+    activePiece_(activePiece),
+    storedPiece(activePiece)
+{
+    this->setX(STORED_PIECE_X);
+    this->setY(STORED_PIECE_Y);
+}
+
+void StoredPiece::updateState(State& state) {
+    Shape tempShape = storedPiece.getShape();
+    char tempChar = storedPiece.getSymbol();
+
+    storedPiece.setShape(activePiece_.getShape());
+    storedPiece.setSymbol(activePiece_.getSymbol());
+    setX(STORED_PIECE_X);
+    setY(STORED_PIECE_Y);
+    if (stored_){ 
+        activePiece_.setShape(tempShape);
+        activePiece_.setSymbol(tempChar);
+        activePiece_.setRotation(0);
+    } else {
+        state.spawnPiece();
+    }
+
+    toggleStored(true);
+
+}
+
+void StoredPiece::display(
+    char (&screenData)[SCREEN_Y][SCREEN_X],
+    bool safe
+) {
+    for (const CellOffset& cell : storedPiece.getShape()) {
+
+        const int screenX = getX() + cell.x;
+        const int screenY = getY() + cell.y;
+
+        if (
+            screenX >= 0 &&
+            screenX < SCREEN_X &&
+            screenY >= 0 &&
+            screenY < SCREEN_Y
+        ) {
+            screenData[screenY][screenX] = storedPiece.getSymbol();
+        }
+    }
+}
+
+void StoredPiece::select() {
+
+}
+
+// ---------------------------------------------------------
 // Draw piece
 // ---------------------------------------------------------
 
 void Piece::display(
-    char (&screenData)[SCREEN_Y][SCREEN_X]
+    char (&screenData)[SCREEN_Y][SCREEN_X],
+    bool safe
 ) {
     CellOffset rotated;
     for (const CellOffset& cell : shape_) {
         rotated = rotatePoint(cell);
         const int screenX = getX() + rotated.x;
         const int screenY = getY() + rotated.y;
-
-        // Defensive bounds check.
-        if (
+        
+        // Defensive bounds check. if not safe, ignore bounds check
+        if ((
             screenX >= 0 &&
             screenX < PLAY_FIELD_X &&
             screenY >= 0 &&
-            screenY < PLAY_FIELD_Y
+            screenY < PLAY_FIELD_Y)
+            || !safe
         ) {
             screenData[screenY][screenX] = symbol_;
         }
@@ -309,9 +466,6 @@ void Piece::display(
 // ---------------------------------------------------------
 
 void Piece::select() {
-
-    // You could eventually use this for determining which
-    // object currently receives keyboard input.
 }
 
 
@@ -362,9 +516,23 @@ void Board::lockPiece(const Piece& piece) {
         }
     }
 
-    // TODO: Clear full rows after locking a piece.
+
 }
 
+bool Board::detectOverlap(const Piece& piece) {
+    CellOffset rotated;
+    for (const CellOffset& cell : piece.getShape()) {
+        rotated = piece.rotatePoint(cell);
+        const int boardX = piece.getX() + rotated.x;
+        const int boardY = piece.getY() + rotated.y;
+        // Ignoring pieces outside of the board
+        if (isInside(boardX, boardY)) {
+            // return true if there is an overlap
+            if (isOccupied(boardX,boardY)) return true;
+        }
+    }
+    return false;
+}
 
 void Board::display(
     char (&screenData)[SCREEN_Y][SCREEN_X]
@@ -378,7 +546,47 @@ void Board::display(
     }
 }
 
+void Board::clearRows(
+    char (&screenData)[SCREEN_Y][SCREEN_X]
+){  
+    //printf("clearing Rows\r\n");
+    bool rowFilled = true;
+    int cleared = 0;
+    for (int y = PLAY_FIELD_Y - 1; y > 0; y--) {
+        for (int x = 0; x < PLAY_FIELD_X; x++) {
+            if (cells_[y][x] == '\0') {
+                rowFilled = false;
+                break;
+            }
+        }
+        // row cleared! shift entire array down
+        if (rowFilled == true) {
+            shiftRows(screenData,y);
+            cleared++;
+            y++;
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        }
+        rowFilled = true;
+    }
+    for (int i = 0; i < cleared;i++){
+        FALL_INTERVAL.exchange(FALL_INTERVAL.load() - 2);
+    }
+}
 
+void Board::shiftRows(
+    char (&screenData)[SCREEN_Y][SCREEN_X],
+    int row
+){  
+    bool cleared = true;
+    for (int y = row; y > 1; y--) {
+        for (int x = 0; x < PLAY_FIELD_X; x++) {
+            cells_[y][x] = cells_[y-1][x];
+        }
+    }
+    for (int x = 0; x < PLAY_FIELD_X; x++) {
+            cells_[0][x] = '\0';
+    }
+}
 // =========================================================
 // State
 // =========================================================
@@ -391,14 +599,16 @@ State::State()
         STARTING_PIECE_SHAPE,
         'T',
         60
-    )
+    ),
+    ghostPiece_(activePiece_),
+    storedPiece_(activePiece_)
 {
 }
 
 
 void State::spawnPiece() {
     int randomIndex = rand() % 7;
-    // TODO: Add game-over detection if the spawn location is blocked.
+
     activePiece_.reset(
         PLAY_FIELD_X / 2 - 1,
         0,
@@ -407,25 +617,32 @@ void State::spawnPiece() {
         PIECE_COLOR[randomIndex],
         FALL_INTERVAL.load()
     );
-    if (board_.isOccupied(activePiece_.getX(),activePiece_.getY())) {
+    if (board_.detectOverlap(activePiece_)) {
         gameEnd.exchange(true);
     }
 }
 
 
-void State::lockActivePiece() {
+void State::lockActivePiece(
+    char (&screenData)[SCREEN_Y][SCREEN_X]
+) {
     board_.lockPiece(activePiece_);
-
+    // TODO: Clear full rows after locking a piece.
+    // starting from the bottom, check if a row if cleared, if it is, shift all rows down and update score
+    board_.clearRows(screenData);
     // TODO: This is where score updates and level/speed changes can live.
     spawnPiece();
 }
 
 
-void State::update() {
-    activePiece_.updateState(board_);
+void State::update(
+    char (&screenData)[SCREEN_Y][SCREEN_X]
+) {
+    activePiece_.updateState(*this);
+    ghostPiece_.updateState(*this);
 
     if (activePiece_.hasLanded()) {
-        lockActivePiece();
+        lockActivePiece(screenData);
     }
 }
 
@@ -434,13 +651,15 @@ void State::draw(
     char (&screenData)[SCREEN_Y][SCREEN_X]
 ) {
     board_.display(screenData);
+    ghostPiece_.display(screenData);
     activePiece_.display(screenData);
+    if (storedPiece_.stored()) storedPiece_.display(screenData);
 }
 
 
 void State::updateAndDraw(
     char (&screenData)[SCREEN_Y][SCREEN_X]
 ) {
-    update();
+    update(screenData);
     draw(screenData);
 }

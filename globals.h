@@ -5,10 +5,14 @@
 #include <cstdint>
 #include <string>
 #include <atomic>
-#define SCREEN_X 100
-#define SCREEN_Y 20
+#include <chrono>
+#include <thread>
+#define SCREEN_X 21
+#define SCREEN_Y 15
 #define PLAY_FIELD_X 10
 #define PLAY_FIELD_Y 15
+#define STORED_PIECE_X  15
+#define STORED_PIECE_Y  2
 
 extern uint32_t tick;
 
@@ -24,5 +28,7 @@ enum Command {
     COMMAND_RIGHT,
     COMMAND_ROTATE_LEFT,
     COMMAND_ROTATE_RIGHT,
+    COMMAND_SPACE,
+    COMMAND_STORE,
     COMMAND_ENTER
 };

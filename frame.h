@@ -11,10 +11,7 @@ enum invert_option{
     NOT_INVERTED
 };
 
-// abstract class, defines the size of a frame that can be written as well as
-// the inverted status
-// has a display and update than needs implementation
-// might need to make the frame different sizes
+
 class Frame {
     protected:
         int x_,y_;
@@ -33,6 +30,16 @@ class Frame {
 
 
 class PlayFieldFrame: public Frame {
+    void display(char (&arr)[SCREEN_Y][SCREEN_X]) override;
+    void update() override;
+};
+
+class StorageFrame: public Frame {
+    void display(char (&arr)[SCREEN_Y][SCREEN_X]) override;
+    void update() override;
+};
+
+class BackgroundFrame: public Frame {
     void display(char (&arr)[SCREEN_Y][SCREEN_X]) override;
     void update() override;
 };
