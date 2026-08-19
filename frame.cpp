@@ -81,12 +81,12 @@ void Display::printScreenData() {
         std::cout << "\033[K\n";
     }
 
-    std::cout << "Command: "
-              << command.load()
-              << "\033[K\n";
 
     std::cout << "Tick: "
               << tick
+              << "\033[K\n";
+    std::cout << "Score: "
+              << score
               << "\033[K\n";
 
     std::cout << std::flush;

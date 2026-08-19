@@ -27,15 +27,15 @@ void recordInput(){
 
 void parse(char in){
     switch (in) {
-        case 'w': command = COMMAND_UP; break;
-        case 'a': command = COMMAND_LEFT; break;
-        case 's': command = COMMAND_DOWN; break;
-        case 'd': command = COMMAND_RIGHT; break;
-        case 'q': command = COMMAND_ROTATE_LEFT; break;
-        case 'e': command = COMMAND_ROTATE_RIGHT; break;
-        case ' ': command = COMMAND_SPACE; break;
-        case 'r': command = COMMAND_STORE; break;
-        case '\n': command = COMMAND_ENTER; break;
+        case 'w': commands.push(COMMAND_UP); break;
+        case 'a': commands.push(COMMAND_LEFT); break;
+        case 's': commands.push(COMMAND_DOWN); break;
+        case 'd': commands.push(COMMAND_RIGHT); break;
+        case 'q': commands.push(COMMAND_ROTATE_LEFT); break;
+        case 'e': commands.push(COMMAND_ROTATE_RIGHT); break;
+        case ' ': commands.push(COMMAND_SPACE); break;
+        case 'r': commands.push(COMMAND_STORE); break;
+        case '\n': commands.push(COMMAND_ENTER); break;
         default: break;
     }
 }

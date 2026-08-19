@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 #include <atomic>
+#include <queue>
 #include <chrono>
 #include <thread>
 #define SCREEN_X 21
@@ -17,7 +18,7 @@
 extern uint32_t tick;
 
 extern std::atomic<uint32_t> FALL_INTERVAL;
-extern std::atomic<int> command;
+
 extern std::atomic<bool> gameEnd;
 
 enum Command {
@@ -32,3 +33,6 @@ enum Command {
     COMMAND_STORE,
     COMMAND_ENTER
 };
+
+extern std::queue<Command> commands;
+extern int score;

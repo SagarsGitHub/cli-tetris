@@ -31,7 +31,7 @@ int main() {
     while (!gameEnd.load()) {
 
         tick++;
-        
+        //score++;
         screen.drawFrames();
 
         state.updateAndDraw(screen.screenData);
@@ -41,6 +41,7 @@ int main() {
         std::this_thread::sleep_for(
             std::chrono::milliseconds(16)
         );
+
     }
 
     std::cout << "\033[2J\033[H\033[?25l" << "\n\n\n\n\n\nGame Ended!" << std::endl;
